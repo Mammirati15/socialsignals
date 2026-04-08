@@ -1,0 +1,13 @@
+# Environment and secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# Mac
+.DS_Store
+
+# VS Code
+.vscode/
