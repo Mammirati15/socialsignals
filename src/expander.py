@@ -16,14 +16,15 @@ def expand_category(category):
     prompt = f""" 
     You are given a merchant category: {category}
 
-    Return JSON containing the 5 most relevant hashtags in 
+    Return only JSON, no markdown, no backticks, containing the 5 most relevant hashtags in 
     #hashtag format and 10 keywords. We are searching these 
     against Bluesky to identify trending products in this 
     category. Prioritise precision over breadth — only include 
     hashtags and keywords where real buyers discuss purchasing 
     decisions.
 
-    Return only JSON, no explanation:
+    Return only raw JSON. No markdown, no backticks, 
+    no code fences, no explanation. Just the JSON object:
 
     {{
         "hashtags": [],
@@ -38,7 +39,12 @@ def expand_category(category):
         ]
     )
 
-    return response.content[0].text
+    result = response.content[0].text
+    result = result.strip()
+    result = result.removeprefix("```json").removeprefix("```")
+    result = result.removesuffix("```")
+    result = result.strip()
+    return result
 
 if __name__ == "__main__":
     result = expand_category("pet supplies")
