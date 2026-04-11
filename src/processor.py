@@ -35,7 +35,7 @@ def process_posts(posts):
 
 if __name__ == "__main__":
     new_category = expand_category("Pet Supplies")
-    print("Raw output:", new_category)
+    
     expander_data = json.loads(new_category)
     search_results = bluesky_search(expander_data)
     processed_return = process_posts(search_results)

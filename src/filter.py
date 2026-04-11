@@ -16,7 +16,7 @@ client = anthropic.Anthropic(api_key=api_key)
 def filter_posts(posts, category):
     filtered = []
     for post in posts:
-        if len(post["text"]) < 30:
+        if len(post["text"]) < 100:
             continue
         prompt = f"""
         Take the {post["text"]} from the provided JSON and check to see if there is anything

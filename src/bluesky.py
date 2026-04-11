@@ -23,11 +23,11 @@ def bluesky_search(expander_results):
     keywords= expander_results["keywords"]
     results = []
     for hashtag in hashtags:
-        response = client.app.bsky.feed.search_posts(params={"q": hashtag, "limit": 20})
+        response = client.app.bsky.feed.search_posts(params={"q": hashtag, "limit": 5})
         results.extend(response.posts)
 
     for keyword in keywords:
-        response = client.app.bsky.feed.search_posts(params={"q": keyword, "limit": 20})
+        response = client.app.bsky.feed.search_posts(params={"q": keyword, "limit": 5})
         results.extend(response.posts)
     normalised = []
     for post in results:
