@@ -13,7 +13,7 @@ api_key = os.getenv("ANTHROPIC_API_KEY")
 
 client = anthropic.Anthropic(api_key=api_key)
 
-def rank_products(posts, category):
+def rank_products(posts,trend_data, category):
 
     simplified = [
         {
@@ -31,6 +31,10 @@ def rank_products(posts, category):
                 The goal is to provide the user that input the {category} with the best product to potentially sell.  That's why sentiment and velocity(how its trending and how popular it is) 
                 is important.  Rank these products from best (1) to last. Return only the top 5. Also provide tier labels for the top 5, there are 3 possible tiers  the best being 'run it now', 
                 next best 'great', finally 'good'.
+
+                Here is the Google Trends data for related keywords: {json.dumps(trend_data)}
+                Use this to inform your ranking — prefer products whose related keywords 
+                are climbing over flat ones.
 
                 Return only raw JSON. No markdown, no backticks, no explanation.
 
@@ -73,12 +77,10 @@ if __name__ == "__main__":
         {"product": "Tofu Cat Litter", "product_type": "cat litter", "product_description": "Natural tofu based cat litter", "velocity": 12.1},
         {"product": "Pet Hair Removal Glove", "product_type": "grooming tool", "product_description": "Glove for removing pet hair", "velocity": 8.3}
     ]
-    results = rank_products(test_posts, "pet supplies")
+    test_trends = [
+        {"keyword": "dog anxiety", "avg_interest": 45.2, "trend_direction": "climbing"},
+        {"keyword": "cat litter", "avg_interest": 72.3, "trend_direction": "climbing"},
+        {"keyword": "pet grooming", "avg_interest": 31.1, "trend_direction": "flat"}
+    ]
+    results = rank_products(test_posts, test_trends, "pet supplies")
     print(json.dumps(results, indent=2))
-    
-    
-    
-    
-    
-    
-    

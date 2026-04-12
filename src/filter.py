@@ -6,6 +6,7 @@ import anthropic
 from dotenv import load_dotenv
 import os
 import json
+import time
 
 load_dotenv()
 
@@ -21,7 +22,11 @@ def filter_posts(posts, category):
         prompt = f"""
         Take the {post["text"]} from the provided JSON and check to see if there is anything
         representative of a product.  I want to know if there is a product mentioned in the post. If
-        so is it relevant to the {category} that was input. If it was return that post in JSON format 
+        so is it relevant to the {category} that was input. Only return has_product as true if you can identify a specific 
+        named product or brand. Generic product categories like 
+        "cat litter" or "dog food" should return has_product as false. 
+        We are looking for specific products a merchant could actually 
+        search for and stock.If it was return that post in JSON format 
         Return only raw JSON. No markdown, no backticks, 
         no code fences, no explanation. Just the JSON object:
         {{
@@ -34,13 +39,25 @@ def filter_posts(posts, category):
         If has_product is false, set all other fields to null.
         """
 
-        response = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[
-                {"role": "user", "content": prompt}
-            ]
-        )
+        response = None
+        for attempt in range(3):
+            try:
+                response = client.messages.create(
+                    model="claude-sonnet-4-5",
+                    max_tokens=1024,
+                    messages=[
+                        {"role": "user", "content": prompt}
+                    ]
+                )
+                break
+            except Exception as e:
+                if attempt < 2:
+                    time.sleep(5)
+                else:
+                    continue
+
+        if response is None:
+            continue
 
         result = response.content[0].text
         result = result.strip()
