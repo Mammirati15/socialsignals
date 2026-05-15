@@ -2,6 +2,7 @@
 #Input: takes in the category input
 #Output: outputs the top 5 products based on category
 
+import os
 import streamlit as st
 import sys
 sys.path.append("src")
@@ -13,7 +14,7 @@ if "authenticated" not in st.session_state:
 if not st.session_state.authenticated:
     password = st.text_input("Enter password", type="password")
     if st.button("Login"):
-        if password == "REDACTED":
+        if password == os.environ.get("APP_PASSWORD", ""):
             st.session_state.authenticated = True
             st.rerun()
         else:

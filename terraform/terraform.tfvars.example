@@ -1,0 +1,6 @@
+aws_region           = "us-east-1"
+environment          = "prod"
+anthropic_api_key    = "sk-ant-REPLACE_ME"
+bluesky_handle       = "yourhandle.bsky.social"
+bluesky_app_password = "xxxx-xxxx-xxxx-xxxx"
+app_password         = "your-secure-password-here"
