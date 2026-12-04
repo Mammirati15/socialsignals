@@ -1,7 +1,11 @@
+# Deduplicates posts and scores each one by engagement velocity
+# Input: list of posts
+# Output: deduplicated posts sorted by velocity, highest first
+
 from datetime import datetime, timezone
-import json
-from expander import expand_category
-from bluesky import bluesky_search
+
+MIN_HOURS_OLD = 0.01  # floor so brand-new (or clock-skewed future) posts don't divide by zero or go negative
+
 
 def deduplicate_posts(posts):
     seen_ids = set()
@@ -12,31 +16,33 @@ def deduplicate_posts(posts):
             deduplicated.append(post)
     return deduplicated
 
-def calculate_velocity(post):
-    created_at = post["created_at"].replace("Z", "+00:00")
-    try:
-        post_time = datetime.fromisoformat(created_at)
-    except ValueError:
-        created_at = created_at.split(".")[0] + "+00:00"
-        post_time = datetime.fromisoformat(created_at)
-    now = datetime.now(timezone.utc)
-    hours_old = (now - post_time).total_seconds() / 3600
-    if hours_old == 0:
-        hours_old = 0.01
-    velocity = (post["likes"] + post["replies"]) / hours_old
-    return velocity
 
-def process_posts(posts):
-    filtered_posts = deduplicate_posts(posts)
-    for post in filtered_posts:
-        post["velocity"] = calculate_velocity(post)
-    filtered_posts.sort(key=lambda post: post["velocity"], reverse=True)
-    return filtered_posts
+def parse_timestamp(value):
+    value = value.replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        # Python 3.9 can't parse some fractional-second formats; drop the fraction
+        return datetime.fromisoformat(value.split(".")[0] + "+00:00")
+
+
+def calculate_velocity(post, now=None):
+    now = now or datetime.now(timezone.utc)
+    hours_old = (now - parse_timestamp(post["created_at"])).total_seconds() / 3600
+    hours_old = max(hours_old, MIN_HOURS_OLD)
+    return (post["likes"] + post["replies"]) / hours_old
+
+
+def process_posts(posts, now=None):
+    processed = deduplicate_posts(posts)
+    for post in processed:
+        post["velocity"] = calculate_velocity(post, now=now)
+    processed.sort(key=lambda post: post["velocity"], reverse=True)
+    return processed
+
 
 if __name__ == "__main__":
-    new_category = expand_category("Pet Supplies")
-    
-    expander_data = json.loads(new_category)
-    search_results = bluesky_search(expander_data)
-    processed_return = process_posts(search_results)
-    print(processed_return)
+    from bluesky import bluesky_search
+    from expander import expand_category
+
+    print(process_posts(bluesky_search(expand_category("Pet Supplies"))))

@@ -36,13 +36,21 @@ category = st.text_input("Enter a product category to analyze")
 if st.button("Find Trends"):
     if category:
         with st.spinner("Analyzing social signals..."):
-            results = run_pipeline(category)
+            try:
+                results = run_pipeline(category)
+            except Exception as e:
+                st.error(f"Something went wrong running the pipeline: {e}")
+                st.stop()
             st.session_state.search_count += 1
-        
+
+        if not results["recommendations"]:
+            st.info("No specific products found in recent posts for that category. Try a broader one.")
+            st.stop()
+
         st.subheader("Top Product Recommendations")
         for rec in results["recommendations"]:
             with st.container():
-                st.markdown(f"### #{rec['rank']} — {rec['product']}")
+                st.markdown(f"### #{rec['rank']}: {rec['product']}")
                 st.markdown(f"**Tier:** {rec['tier']}")
                 st.markdown(f"**Type:** {rec['product_type']}")
                 st.markdown(f"**Description:** {rec['product_description']}")

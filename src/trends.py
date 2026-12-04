@@ -1,38 +1,41 @@
-#Takes the hashtags and keywords JSON from expander.py and queries Google Trend's api for them
-#Input: expander JSON
-#Output: Google Trends relevant data in JSON format
+# Takes the keywords from expander.py and queries Google Trends for them
+# Input: expander dict
+# Output: list of keyword trend summaries
 
-from pytrends.request import TrendReq
-import json
 import time
 
-pytrends = TrendReq(hl='en-US', tz=360)
+_pytrends = None
 
-def get_trend_scores(expander_results):
-    keywords_list = expander_results["keywords"]
+
+def get_client():
+    # Created on first use: TrendReq makes a network call when it is constructed
+    global _pytrends
+    if _pytrends is None:
+        from pytrends.request import TrendReq
+
+        _pytrends = TrendReq(hl="en-US", tz=360)
+    return _pytrends
+
+
+def get_trend_scores(expander_results, client=None):
+    pytrends = client or get_client()
     results = []
 
-    for keyword in keywords_list:
-        pytrends.build_payload([keyword], timeframe='today 1-m')
+    for keyword in expander_results["keywords"]:
+        pytrends.build_payload([keyword], timeframe="today 1-m")
         data = pytrends.interest_over_time()
 
         if not data.empty:
-            avg_interest = data[keyword].mean()
             last_7 = data[keyword][-7:].mean()
             prev_7 = data[keyword][-14:-7].mean()
-            trend_direction = "climbing" if last_7 > prev_7 else "flat"
             results.append({
                 "keyword": keyword,
-                "avg_interest": round(avg_interest, 2),
-                "trend_direction": trend_direction
+                "avg_interest": round(float(data[keyword].mean()), 2),
+                "trend_direction": "climbing" if last_7 > prev_7 else "flat",
             })
-        time.sleep(1)
+        time.sleep(1)  # Google Trends rate limits aggressively
     return results
 
+
 if __name__ == "__main__":
-    test_data = {
-        "hashtags": ["#PetSupplies"],
-        "keywords": ["dog toys", "cat litter", "pet bed"]
-    }
-    results = get_trend_scores(test_data)
-    print(results)
+    print(get_trend_scores({"hashtags": ["#PetSupplies"], "keywords": ["dog toys", "cat litter", "pet bed"]}))

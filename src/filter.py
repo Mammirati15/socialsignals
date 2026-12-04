@@ -1,86 +1,77 @@
-#accept the posts and check if there is any product signal in the post. Compare it against the category input
-#Input: Bluesky posts and Category Input
-#Output: JSON with posts that contain product signal relevant to the category input
+# Accept the posts and check if there is any product signal in the post. Compare it against the category input
+# Input: Bluesky posts and Category Input
+# Output: list of posts that contain product signal relevant to the category input
+
+import logging
 
 import anthropic
-from dotenv import load_dotenv
-import os
-import json
-import time
 
-load_dotenv()
+from llm import LLMError, call_tool
 
-api_key = os.getenv("ANTHROPIC_API_KEY")
+logger = logging.getLogger(__name__)
 
-client = anthropic.Anthropic(api_key=api_key)
+MIN_POST_LENGTH = 100
 
-def filter_posts(posts, category):
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "has_product": {"type": "boolean"},
+        "product": {"type": ["string", "null"]},
+        "product_brand": {"type": ["string", "null"]},
+        "product_type": {"type": ["string", "null"]},
+        "product_description": {"type": ["string", "null"], "description": "Brief description"},
+    },
+    "required": ["has_product", "product", "product_brand", "product_type", "product_description"],
+}
+
+
+def filter_posts(posts, category, client=None):
     filtered = []
+    attempted = 0
+    failures = 0
+
     for post in posts:
-        if len(post["text"]) < 100:
+        if len(post["text"]) < MIN_POST_LENGTH:
             continue
+        attempted += 1
+
         prompt = f"""
-        Take the {post["text"]} from the provided JSON and check to see if there is anything
-        representative of a product.  I want to know if there is a product mentioned in the post. If
-        so is it relevant to the {category} that was input. Only return has_product as true if you can identify a specific 
-        named product or brand. Generic product categories like 
-        "cat litter" or "dog food" should return has_product as false. 
-        We are looking for specific products a merchant could actually 
-        search for and stock.If it was return that post in JSON format 
-        Return only raw JSON. No markdown, no backticks, 
-        no code fences, no explanation. Just the JSON object:
-        {{
-            "has_product": true or false,
-            "product": "name of product or null",
-            "product_brand": "brand name or null",
-            "product_type": "type of product or null",
-            "product_description": "brief description or null"
-        }}
-        If has_product is false, set all other fields to null.
+        Here is a social media post:
+        <post>{post["text"]}</post>
+
+        Is a specific named product or brand mentioned, and is it relevant to the
+        category "{category}"? Only set has_product to true if you can identify a
+        specific named product or brand that a merchant could actually search for
+        and stock. Generic product categories like "cat litter" or "dog food" should
+        be has_product false. If has_product is false, set all other fields to null.
         """
-
-        response = None
-        for attempt in range(3):
-            try:
-                response = client.messages.create(
-                    model="claude-sonnet-4-5",
-                    max_tokens=1024,
-                    messages=[
-                        {"role": "user", "content": prompt}
-                    ]
-                )
-                break
-            except Exception as e:
-                if attempt < 2:
-                    time.sleep(5)
-                else:
-                    continue
-
-        if response is None:
-            continue
-
-        result = response.content[0].text
-        result = result.strip()
-        result = result.removeprefix("```json").removeprefix("```")
-        result = result.removesuffix("```")
-        result = result.strip()
-
         try:
-            product_data = json.loads(result)
-        except json.JSONDecodeError:
+            product_data = call_tool(
+                prompt,
+                tool_name="record_product_signal",
+                description="Record whether the post mentions a specific, relevant product.",
+                schema=SCHEMA,
+                client=client,
+            )
+        except (LLMError, anthropic.APIError) as e:
+            failures += 1
+            logger.warning("filter_posts: skipping post %s: %s", post.get("id"), e)
             continue
 
-        if product_data["has_product"] == True:
+        if product_data.get("has_product") is True:
             filtered.append({**post, **product_data})
+
+    if attempted and failures == attempted:
+        raise LLMError(f"filter_posts: all {attempted} classification calls failed")
+    if failures:
+        logger.warning("filter_posts: %d of %d posts failed classification", failures, attempted)
 
     return filtered
 
 
 if __name__ == "__main__":
     test_posts = [
-        {"id": "1", "text": "Just bought the Thundershirt for my anxious dog and it works amazing!", "likes": 47, "reposts": 2, "replies": 8, "created_at": "2026-04-10T12:00:00Z", "velocity": 23.4},
-        {"id": "2", "text": "😂😂😂😂😂", "likes": 100, "reposts": 50, "replies": 20, "created_at": "2026-04-10T12:00:00Z", "velocity": 85.2},
-        {"id": "3", "text": "Politicians are ruining everything I hate this timeline", "likes": 30, "reposts": 5, "replies": 10, "created_at": "2026-04-10T12:00:00Z", "velocity": 15.1}
+        {"id": "1", "text": "Just bought the Thundershirt for my anxious dog and it works amazing! Honestly the best thing we have tried after months of nothing working.", "likes": 47, "reposts": 2, "replies": 8, "created_at": "2026-04-10T12:00:00Z"},
+        {"id": "2", "text": "😂😂😂😂😂", "likes": 100, "reposts": 50, "replies": 20, "created_at": "2026-04-10T12:00:00Z"},
     ]
-    results = filter_posts(test_posts, "pet supplies")
-    print(results)
+    print(filter_posts(test_posts, "pet supplies"))

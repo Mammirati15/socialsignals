@@ -1,49 +1,51 @@
-#Takes the hashtags and keywords JSON from expander.py and queries bluesky's api for them
-#Input: expander JSON
-#Output: BlueSky relevant data in JSON format
+# Takes the hashtags and keywords from expander.py and queries Bluesky's API for them
+# Input: expander dict
+# Output: list of normalised Bluesky posts
 
-from dotenv import load_dotenv
 import os
-import atproto
-import json
 
-from expander import expand_category
+import atproto
+from dotenv import load_dotenv
 
 load_dotenv()
 
-bluesky_handle = os.getenv("BLUESKY_HANDLE")
-bluesky_password = os.getenv("BLUESKY_APP_PASSWORD")
+POSTS_PER_QUERY = 5
 
-client = atproto.Client()
+_client = None
 
-client.login(bluesky_handle, bluesky_password)
 
-def bluesky_search(expander_results):
-    hashtags= expander_results["hashtags"]
-    keywords= expander_results["keywords"]
+def get_client():
+    # Log in on first use, not at import, so importing this module never hits the network
+    global _client
+    if _client is None:
+        _client = atproto.Client()
+        _client.login(os.getenv("BLUESKY_HANDLE"), os.getenv("BLUESKY_APP_PASSWORD"))
+    return _client
+
+
+def bluesky_search(expander_results, client=None):
+    client = client or get_client()
+    queries = list(expander_results.get("hashtags", [])) + list(expander_results.get("keywords", []))
+
     results = []
-    for hashtag in hashtags:
-        response = client.app.bsky.feed.search_posts(params={"q": hashtag, "limit": 5})
+    for q in queries:
+        response = client.app.bsky.feed.search_posts(params={"q": q, "limit": POSTS_PER_QUERY})
         results.extend(response.posts)
 
-    for keyword in keywords:
-        response = client.app.bsky.feed.search_posts(params={"q": keyword, "limit": 5})
-        results.extend(response.posts)
-    normalised = []
-    for post in results:
-        normalised.append({
+    return [
+        {
             "id": post.cid,
             "text": post.record.text,
-            "likes": post.like_count,
-            "reposts": post.repost_count,
-            "replies": post.reply_count,
-            "created_at": post.record.created_at
-        })
-    return normalised
+            "likes": post.like_count or 0,
+            "reposts": post.repost_count or 0,
+            "replies": post.reply_count or 0,
+            "created_at": post.record.created_at,
+        }
+        for post in results
+    ]
+
 
 if __name__ == "__main__":
-    result = expand_category("Pet Supplies")
-    print("Result:", result)
-    expander_data = json.loads(result)
-    posts = bluesky_search(expander_data)
-    print(posts)
+    from expander import expand_category
+
+    print(bluesky_search(expand_category("Pet Supplies")))

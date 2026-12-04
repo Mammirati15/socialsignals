@@ -4,8 +4,8 @@ set -euo pipefail
 dnf update -y
 dnf install -y git python3 python3-pip
 
-# NOTE: Update this URL to your GitHub repo before running terraform apply
-git clone https://github.com/OWNER/socialsignals.git /opt/socialsignals
+# Repo must be public (or add a deploy key) for this clone to work
+git clone https://github.com/Mammirati15/socialsignals.git /opt/socialsignals
 
 cd /opt/socialsignals
 python3 -m venv venv

@@ -18,3 +18,8 @@ terraform/.terraform.lock.hcl
 terraform/*.tfstate
 terraform/*.tfstate.backup
 terraform/terraform.tfvars
+# Pytest
+.pytest_cache/
+
+# Claude Code local settings
+.claude/settings.local.json
